@@ -3,6 +3,9 @@
 > 基于 Neutron + Mud Hut + neutron-wine 11.10-240 的完整实测记录。
 > 环境：Arch Linux 7.3.7 / GNOME Wayland / NVIDIA GTX 1650 + AMD Cezanne / 13 GiB RAM。
 > 结论先行：**能装、能启动、中文界面正常；激活需要你自己的 Adobe 账号；本机内存低于 AE 2027 建议值。**
+>
+> 另附 **After Effects 2025（25.6.0.101）离线包安装**的实测差异：
+> [docs/06-offline-2025.md](docs/06-offline-2025.md)（manifest 大小写、`neutron launch` 崩溃与绕过）。
 
 ![status](https://img.shields.io/badge/status-partial-yellow) ![wine](https://img.shields.io/badge/neutron--wine-11.10--240-blue) ![ae](https://img.shields.io/badge/After%20Effects-27.0.0.78-9999ff)
 
@@ -16,6 +19,7 @@
 - [为什么不是普通 wine + winetricks](#为什么不是普通-wine--winetricks)
 - [快速开始（5 条命令）](#快速开始5-条命令)
 - [安装过程详解](#安装过程详解)
+- [2025 离线安装（25.6.0.101）](#2025-离线安装2560101)
 - [装完必须做的一步：补 Adobe Clean 字体](#装完必须做的一步补-adobe-clean-字体)
 - [启动器与桌面入口](#启动器与桌面入口)
 - [验收：自动项与人工项](#验收自动项与人工项)
@@ -218,6 +222,47 @@ installed: .../Adobe After Effects 2027/Support Files/AfterFX.exe
 mudhut inventory --prefix <P>
 # aftereffects  Adobe After Effects 2027  27.0.0.78  installed by Adobe's installer
 ```
+
+---
+
+## 2025 离线安装（25.6.0.101）
+
+同一台机器上也实测了 **After Effects 2025（25.6.0.101）** 的离线包安装，与 2027 的差异如下：
+
+| 项 | AE 2027 | AE 2025 |
+|---|---|---|
+| 安装源 | `--method download` | `--method offline`（4.5 GB ESD 包） |
+| manifest | 无需处理 | 必须把 `products/*/application.json` 改名成 `Application.json` |
+| 启动 | `neutron launch` 正常 | `neutron launch` 会 `c0000005` 崩溃，**必须直接起 wine** |
+| 首次启动 | 内存提示 + 登录 | 同上，另有一次性 `HalideRuntime.dll` 缺失告警 |
+| prefix | 约 12 GB | 约 11 GB |
+
+要点：
+
+```bash
+# 1) 解压后修正大小写
+cd "<解压目录>"
+for f in products/*/application.json; do
+    [ -f "$f" ] && mv "$f" "$(dirname "$f")/Application.json"
+done
+
+# 2) 离线安装
+mudhut install --method offline --source "<解压目录>" \
+  --prefix "$HOME/.local/share/neutron/prefixes/ae2025" aftereffects --dry-run
+mudhut install --method offline --source "<解压目录>" \
+  --prefix "$HOME/.local/share/neutron/prefixes/ae2025" aftereffects
+```
+
+启动器不要用 `neutron launch`：
+
+```bash
+export WINEPREFIX="$HOME/.local/share/neutron/prefixes/ae2025"
+export NEUTRON_WAYLAND_APP_ID=neutron-aftereffects-ae2025
+"<NR>/xdg/data/neutron/runtimes/neutron-wine-11.10-240/bin/wine" \
+  "$WINEPREFIX/drive_c/Program Files/Adobe/Adobe After Effects 2025/Support Files/AfterFX.exe"
+```
+
+完整步骤、日志与验收数据见 **[docs/06-offline-2025.md](docs/06-offline-2025.md)**。
 
 ---
 
@@ -481,7 +526,8 @@ export __GLX_VENDOR_LIBRARY_NAME=nvidia
 │   ├── 02-fonts.md               # Adobe Clean 字体问题
 │   ├── 03-launch.md              # 启动器 / app_id / .desktop
 │   ├── 04-verification.md        # 自动与人工验收
-│   └── 05-troubleshooting.md     # 排障手册
+│   ├── 05-troubleshooting.md     # 排障手册
+│   └── 06-offline-2025.md        # AE 2025 离线包安装与差异
 ├── scripts/
 │   ├── install-aftereffects2027.sh
 │   └── launch-aftereffects2027.sh
